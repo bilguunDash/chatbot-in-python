@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="mn" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Асуултуудын жагсаалт</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .question-card {
+            transition: transform 0.2s;
+            border-left: 4px solid #007bff;
+            background: white;
+            padding: 16px;
+            border-radius: 8px;
+            height: 100%;
+        }
+        .question-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .question-card.semantic-result {
+            border-left-color: #28a745;
+        }
+        .navbar-brand {
+            font-weight: bold;
+        }
+        .btn-action {
+            margin: 2px;
+        }
+        .search-box {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .pagination-container {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .page-info {
+            color: #6c757d;
+            font-weight: 500;
+        }
+        .count-chip {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeeba;
+            border-radius: 999px;
+            padding: 6px 12px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+        .count-chip .count-number {
+            font-size: 1rem;
+        }
+        #questionsContainer {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 30px;
+            margin-top: 20px;
+            padding: 20px 0;
+        }
+        .question-item {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+        }
+        .question-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .similarity-badge {
+            background: linear-gradient(45deg, #28a745, #20c997);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .search-mode-badge {
+            background: #e3f2fd;
+            color: #1976d2;
+            border: 1px solid #bbdefb;
+            border-radius: 15px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+        .search-info {
+            background: #e8f5e8;
+            border: 1px solid #c8e6c9;
+            border-radius: 8px;
+            padding: 10px 15px;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+        .btn-clear-search {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeeba;
+        }
+        .btn-clear-search:hover {
+            background: #ffeaa7;
+            border-color: #fdd835;
+        }
+    </style>
+</head>
+<body>
+<!-- Navigation -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container">
+        <a class="navbar-brand" href="#">
+            <i class="fas fa-question-circle me-2"></i>ChatBot
+        </a>
+        <div class="navbar-nav ms-auto">
+            <a class="nav-link active" href="/questions/list">
+                <i class="fas fa-list me-1"></i>Жагсаалт
+            </a>
+            <a class="nav-link" href="/questions/create">
+                <i class="fas fa-plus me-1"></i>Шинэ асуулт
+            </a>
+            <a class="nav-link" href="/questions/import">
+                <i class="fas fa-file-excel me-1"></i>Excel импорт
+            </a>
+            <a class="nav-link" href="/api/questions/download-questions">
+                <i class="fas fa-download me-1"></i>Excel татах
+            </a>
+            <a class="nav-link" href="/questions/ask">
+                <i class="fas fa-comments me-1"></i>Асуулт асуух
+            </a>
+        </div>
+    </div>
+</nav>
+
+
+<div class="container mt-4">
+    <!-- Search and Filter Section -->
+    <div class="search-box">
+        <div class="row">
+            <div class="col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text">
+                        <i class="fas fa-search"></i>
+                    </span>
+                    <input type="text" id="searchInput" class="form-control" placeholder="Асуултаар хайх">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <button class="btn btn-primary w-100" onclick="performSearch()">
+                    <i class="fas fa-search me-1"></i>Semantic хайх
+                </button>
+            </div>
+            <div class="col-md-3">
+                <button class="btn btn-clear-search w-100" onclick="clearSearch()">
+                    <i class="fas fa-times me-1"></i>Цэвэрлэх
+                </button>
+            </div>
+        </div>
+
+        <!-- Search Mode Indicator -->
+        <div class="mt-2" id="searchModeIndicator" style="display: none;">
+            <span class="search-mode-badge">
+                <i class="fas fa-brain me-1"></i>Semantic хайлт идэвхтэй
+            </span>
+        </div>
+    </div>
+
+    <!-- Search Results Info -->
+    <div id="searchInfo" class="search-info" style="display: none;">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <i class="fas fa-info-circle me-2"></i>
+                <span id="searchResultText">Хайлтын үр дүн</span>
+            </div>
+            <div>
+                <span class="count-chip">
+                    <i class="fas fa-database me-1"></i>
+                    <span>Нийт:</span>
+                    <span class="count-number" id="totalCount">—</span>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Questions List -->
+    <div id="questionsList">
+        <div id="questionsContainer">
+            <!-- Questions will be loaded here -->
+        </div>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination-container" id="paginationContainer" style="display: none;">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <div class="page-info">
+                    <i class="fas fa-info-circle me-1"></i>
+                    <span id="pageInfo">Хуудас 1-10, нийт 0 асуулт</span>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <nav aria-label="Questions pagination">
+                    <ul class="pagination justify-content-end mb-0" id="pagination">
+                        <!-- Pagination will be generated here -->
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Spinner -->
+    <div id="loadingSpinner" class="text-center d-none">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Уншиж байна...</span>
+        </div>
+        <p class="mt-2 text-muted">Ижил төстэй асуултуудыг хайж байна...</p>
+    </div>
+
+    <!-- No Results Message -->
+    <div id="noResults" class="text-center d-none">
+        <div class="alert alert-info">
+            <i class="fas fa-search me-2"></i>
+            <span id="noResultsText">Асуулт олдсонгүй</span>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Асуулт устгах</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Энэ асуултыг устгахдаа итгэлтэй байна уу?</p>
+                <p class="text-muted" id="questionToDelete"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Цуцлах</button>
+                <button type="button" class="btn btn-danger" onclick="confirmDelete()">Устгах</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    let currentQuestionId = null;
+    let allQuestions = [];
+    let currentPage = 1;
+    let itemsPerPage = 20;
+    let filteredQuestions = [];
+    let totalElements = 0;
+    let totalPages = 0;
+    let isSemanticSearch = false;
+    let currentSearchTerm = '';
+
+    // Load questions on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        loadQuestions();
+        fetchTotalCount();
+
+        // Add Enter key support for search
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                performSearch();
+            }
+        });
+    });
+
+    function loadQuestions() {
+        isSemanticSearch = false;
+        currentSearchTerm = '';
+        fetchPage(1);
+        hideSearchMode();
+    }
+
+    function fetchPage(page) {
+        showLoading(true);
+        const url = `/api/questions/list-page?page=${page}&size=${itemsPerPage}`;
+        fetch(url)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.json();
+            })
+            .then(body => {
+                showLoading(false);
+                const content = Array.isArray(body?.content) ? body.content : [];
+                totalElements = typeof body?.totalElements === 'number' ? body.totalElements : content.length;
+                totalPages = typeof body?.totalPages === 'number' ? body.totalPages : 1;
+                currentPage = typeof body?.page === 'number' ? body.page : page;
+                allQuestions = content;
+                filteredQuestions = [...allQuestions];
+                displayQuestions();
+            })
+            .catch(error => {
+                showLoading(false);
+                console.error('Error fetching questions:', error);
+                showNoResults();
+            });
+    }
+
+    function performSearch() {
+        const searchTerm = document.getElementById('searchInput').value.trim();
+        if (!searchTerm) {
+            showAlert('Хайх асуултаа бичнэ үү', 'warning');
+            return;
+        }
+
+        currentSearchTerm = searchTerm;
+        isSemanticSearch = true;
+        showLoading(true);
+        hideResults();
+        showSearchMode();
+
+        // Call semantic search API
+        fetch('/api/simulars', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                question: searchTerm
+            })
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            showLoading(false);
+            console.log('Search results:', data);
+
+            if (data.similarQuestions && data.similarQuestions.length > 0) {
+                // Convert similar questions to display format
+                filteredQuestions = data.similarQuestions.map(item => ({
+                    ...item,
+                    similarityScore: item.similarity || 0,
+                    isSemanticResult: true
+                }));
+
+                totalElements = filteredQuestions.length;
+                totalPages = 1; // Semantic search results are not paginated
+                currentPage = 1;
+
+                displayQuestions();
+                updateSearchInfo(data.inputQuestion || searchTerm, filteredQuestions.length);
+            } else {
+                showNoResultsForSearch(searchTerm);
+            }
+        })
+        .catch(error => {
+            showLoading(false);
+            console.error('Search error:', error);
+            showAlert('Хайлтын үед алдаа гарлаа: ' + error.message, 'danger');
+            showNoResultsForSearch(searchTerm);
+        });
+    }
+
+    function clearSearch() {
+        document.getElementById('searchInput').value = '';
+        hideSearchMode();
+        hideSearchInfo();
+        hideResults();
+        loadQuestions();
+    }
+
+    function displayQuestions() {
+        const container = document.getElementById('questionsContainer');
+
+        if (!filteredQuestions || filteredQuestions.length === 0) {
+            showNoResults();
+            return;
+        }
+
+        const currentQuestions = filteredQuestions;
+
+        container.innerHTML = currentQuestions.map(question => {
+            const similarityBadge = question.isSemanticResult && question.similarityScore
+                ? `<span class="similarity-badge">${Math.round(question.similarityScore * 100)}% ижил</span>`
+                : '';
+
+            const cardClass = question.isSemanticResult ? 'question-card semantic-result' : 'question-card';
+
+            return `
+                <div class="question-item">
+                    <div class="${cardClass}">
+                        <div class="card-body p-0">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <h6 class="card-title text-primary mb-0 flex-grow-1 me-2">
+                                    <i class="fas fa-question-circle me-2"></i>
+                                    ${escapeHtml(question.question)}
+                                </h6>
+                                ${similarityBadge}
+                            </div>
+                            <p class="card-text text-muted mb-3">
+                                ${escapeHtml(question.answer || 'Хариулт байхгүй')}
+                            </p>
+                            <div class="text-muted small mb-3">
+                                <i class="fas fa-calendar me-1"></i>
+                                ${formatDate(question.createdDate)}
+                                ${question.isSemanticResult ? '<i class="fas fa-brain ms-3 me-1"></i>Semantic үр дүн' : ''}
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <button class="btn btn-sm btn-outline-primary btn-action"
+                                        onclick="editQuestion('${question.id}')">
+                                    <i class="fas fa-edit"></i> Засах
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger btn-action"
+                                        onclick="deleteQuestion('${question.id}', '${escapeHtml(question.question)}')">
+                                    <i class="fas fa-trash"></i> Устгах
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        // Update pagination only for regular listing
+        if (!isSemanticSearch) {
+            updatePagination();
+        } else {
+            document.getElementById('paginationContainer').style.display = 'none';
+        }
+    }
+
+    function showSearchMode() {
+        document.getElementById('searchModeIndicator').style.display = 'block';
+    }
+
+    function hideSearchMode() {
+        document.getElementById('searchModeIndicator').style.display = 'none';
+    }
+
+    function updateSearchInfo(searchTerm, resultCount) {
+        const searchInfo = document.getElementById('searchInfo');
+        const searchResultText = document.getElementById('searchResultText');
+
+        searchResultText.textContent = `"${searchTerm}" хайлтад ${resultCount} ижил төстэй асуулт олдлоо`;
+        searchInfo.style.display = 'block';
+    }
+
+    function hideSearchInfo() {
+        document.getElementById('searchInfo').style.display = 'none';
+    }
+
+    function showNoResultsForSearch(searchTerm) {
+        const noResultsText = document.getElementById('noResultsText');
+        noResultsText.textContent = `"${searchTerm}" хайлтад ижил төстэй асуулт олдсонгүй`;
+        showNoResults();
+    }
+
+    function updatePagination() {
+        const startItem = totalElements === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
+        const endItem = Math.min(currentPage * itemsPerPage, totalElements);
+
+        document.getElementById('pageInfo').textContent =
+            `Хуудас ${startItem}-${endItem}, нийт ${totalElements} асуулт`;
+
+        const pagination = document.getElementById('pagination');
+        let paginationHTML = '';
+
+        paginationHTML += `
+            <li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${currentPage - 1})" ${currentPage === 1 ? 'tabindex="-1"' : ''}>
+                    <i class="fas fa-chevron-left"></i>
+                </a>
+            </li>
+        `;
+
+        const maxVisiblePages = 5;
+        let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
+        let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+
+        if (endPage - startPage + 1 < maxVisiblePages) {
+            startPage = Math.max(1, endPage - maxVisiblePages + 1);
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+            paginationHTML += `
+                <li class="page-item ${i === currentPage ? 'active' : ''}">
+                    <a class="page-link" href="#" onclick="changePage(${i})">${i}</a>
+                </li>
+            `;
+        }
+
+        paginationHTML += `
+            <li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                <a class="page-link" href="#" onclick="changePage(${currentPage + 1})" ${currentPage === totalPages ? 'tabindex="-1"' : ''}>
+                    <i class="fas fa-chevron-right"></i>
+                </a>
+            </li>
+        `;
+
+        pagination.innerHTML = paginationHTML;
+        document.getElementById('paginationContainer').style.display = totalPages > 1 ? 'block' : 'none';
+    }
+
+    function fetchTotalCount() {
+        const countEl = document.getElementById('totalCount');
+        fetch('/api/questions/count')
+            .then(r => r.ok ? r.json() : Promise.reject(new Error('count failed')))
+            .then(body => {
+                if (typeof body?.total === 'number') {
+                    countEl.textContent = body.total.toLocaleString('mn-MN');
+                } else {
+                    countEl.textContent = '0';
+                }
+            })
+            .catch(() => {
+                countEl.textContent = '—';
+            });
+    }
+
+    function changePage(page) {
+        if (page >= 1 && page <= totalPages && !isSemanticSearch) {
+            fetchPage(page);
+            document.getElementById('questionsList').scrollIntoView({ behavior: 'smooth' });
+        }
+    }
+
+    function editQuestion(id) {
+        window.location.href = `/questions/edit?id=${id}`;
+    }
+
+    function deleteQuestion(id, question) {
+        currentQuestionId = id;
+        document.getElementById('questionToDelete').textContent = question;
+        new bootstrap.Modal(document.getElementById('deleteModal')).show();
+    }
+
+    function confirmDelete() {
+        if (!currentQuestionId) return;
+
+        fetch(`/api/questions/delete-question?id=${currentQuestionId}`, {
+            method: 'POST'
+        })
+        .then(response => {
+            if (response.ok) {
+                bootstrap.Modal.getInstance(document.getElementById('deleteModal')).hide();
+
+                // Reload based on current mode
+                if (isSemanticSearch && currentSearchTerm) {
+                    // Re-run semantic search
+                    document.getElementById('searchInput').value = currentSearchTerm;
+                    performSearch();
+                } else {
+                    // Reload regular listing
+                    loadQuestions();
+                }
+
+                showAlert('Асуулт амжилттай устгагдлаа', 'success');
+                fetchTotalCount(); // Update total count
+            } else {
+                throw new Error('Устгах үед алдаа гарлаа');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showAlert('Устгах үед алдаа гарлаа', 'danger');
+        });
+    }
+
+    function showLoading(show) {
+        document.getElementById('loadingSpinner').classList.toggle('d-none', !show);
+        document.getElementById('questionsContainer').style.display = show ? 'none' : 'block';
+        if (!isSemanticSearch) {
+            document.getElementById('paginationContainer').style.display = show ? 'none' : 'block';
+        }
+    }
+
+    function showNoResults() {
+        document.getElementById('noResults').classList.remove('d-none');
+        document.getElementById('questionsContainer').innerHTML = '';
+        document.getElementById('paginationContainer').style.display = 'none';
+    }
+
+    function hideResults() {
+        document.getElementById('noResults').classList.add('d-none');
+    }
+
+    function showAlert(message, type) {
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+        alertDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+        alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        document.body.appendChild(alertDiv);
+
+        setTimeout(() => {
+            alertDiv.remove();
+        }, 3000);
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function formatDate(dateString) {
+        if (!dateString) return '';
+        const date = new Date(dateString);
+        return date.toLocaleDateString('mn-MN');
+    }
+</script>
+</body>
+</html>

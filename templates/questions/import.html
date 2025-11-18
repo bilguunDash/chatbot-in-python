@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="mn" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excel файл импортлох - ChatBot</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .main-container {
+            max-width: 800px;
+            margin: 2rem auto;
+            padding: 2rem;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        
+        .page-header {
+            text-align: center;
+            margin-bottom: 2rem;
+            color: #2c3e50;
+        }
+        
+        .page-header h1 {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+        
+        .page-header p {
+            color: #6c757d;
+            font-size: 1.1rem;
+        }
+        
+        .upload-area {
+            border: 3px dashed #dee2e6;
+            border-radius: 15px;
+            padding: 3rem 2rem;
+            text-align: center;
+            background: #f8f9fa;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            margin-bottom: 2rem;
+        }
+        
+        .upload-area:hover {
+            border-color: #007bff;
+            background: #e3f2fd;
+        }
+        
+        .upload-area.dragover {
+            border-color: #28a745;
+            background: #d4edda;
+        }
+        
+        .upload-icon {
+            font-size: 3rem;
+            color: #6c757d;
+            margin-bottom: 1rem;
+        }
+        
+        .upload-text {
+            font-size: 1.2rem;
+            color: #495057;
+            margin-bottom: 0.5rem;
+        }
+        
+        .upload-hint {
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        .selected-file {
+            background: #e9ecef;
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            display: none;
+        }
+        
+        .selected-file.show {
+            display: block;
+        }
+        
+        .file-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .file-icon {
+            font-size: 1.5rem;
+            color: #28a745;
+        }
+        
+        .file-details h6 {
+            margin: 0;
+            color: #495057;
+        }
+        
+        .file-details small {
+            color: #6c757d;
+        }
+        
+        .remove-file {
+            background: none;
+            border: none;
+            color: #dc3545;
+            cursor: pointer;
+            font-size: 1.2rem;
+        }
+        
+        .btn-import {
+            background: linear-gradient(135deg, #007bff, #0056b3);
+            border: none;
+            border-radius: 10px;
+            padding: 0.75rem 2rem;
+            font-size: 1.1rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-import:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,123,255,0.3);
+        }
+        
+        .btn-import:disabled {
+            background: #6c757d;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .alert {
+            border-radius: 10px;
+            border: none;
+            margin-bottom: 1rem;
+        }
+        
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .alert-danger {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .progress-container {
+            display: none;
+            margin-bottom: 1rem;
+        }
+        
+        .progress {
+            height: 8px;
+            border-radius: 10px;
+        }
+        
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #6c757d;
+            text-decoration: none;
+            margin-bottom: 1rem;
+            transition: color 0.3s ease;
+        }
+        
+        .back-link:hover {
+            color: #495057;
+        }
+        
+        .instructions {
+            background: #e3f2fd;
+            border-left: 4px solid #007bff;
+            padding: 1rem;
+            border-radius: 0 10px 10px 0;
+            margin-bottom: 2rem;
+        }
+        
+        .instructions h5 {
+            color: #007bff;
+            margin-bottom: 0.5rem;
+        }
+        
+        .instructions ul {
+            margin-bottom: 0;
+            color: #495057;
+        }
+        
+        .instructions li {
+            margin-bottom: 0.25rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="main-container">
+            <a href="/questions/list" class="back-link">
+                <i class="fas fa-arrow-left"></i>
+                Жагсаалт руу буцах
+            </a>
+            
+            <div class="page-header">
+                <h1><i class="fas fa-file-excel text-primary me-2"></i>Excel файл импортлох</h1>
+                <p>Асуулт болон хариултыг Excel файлаас импортлоно уу</p>
+            </div>
+            
+            <div class="instructions">
+                <h5><i class="fas fa-info-circle me-2"></i>Файлын шаардлага</h5>
+                <ul>
+                    <li>Зөвхөн .xlsx форматтай файл</li>
+                    <li>Эхний багана: Асуулт</li>
+                    <li>Хоёр дахь багана: Хариулт</li>
+                    <li>Эхний мөрөөс эхлэн өгөгдөл импортлогдоно</li>
+                    <li>Хоосон эсвэл null утгатай мөрүүд алгасагдана</li>
+                    <li>Зөвхөн бүрэн бүтэн өгөгдөлтэй мөрүүд импортлогдоно</li>
+                </ul>
+            </div>
+            
+            <div id="alertContainer"></div>
+            
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                </div>
+                <div class="upload-text">Файл сонгох эсвэл энд чирж унагана уу</div>
+                <div class="upload-hint">Зөвхөн .xlsx файл хүлээн авах боломжтой</div>
+                <input type="file" id="fileInput" class="file-input" accept=".xlsx">
+            </div>
+            
+            <div class="selected-file" id="selectedFile">
+                <div class="file-info">
+                    <div class="file-icon">
+                        <i class="fas fa-file-excel"></i>
+                    </div>
+                    <div class="file-details">
+                        <h6 id="fileName">Файлын нэр</h6>
+                        <small id="fileSize">Хэмжээ</small>
+                    </div>
+                    <button type="button" class="remove-file" id="removeFile">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="progress-container" id="progressContainer">
+                <div class="progress">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                         role="progressbar" style="width: 0%"></div>
+                </div>
+                <small class="text-muted">Импортлох үйл явц...</small>
+            </div>
+            
+            <div class="text-center">
+                <button type="button" class="btn btn-primary btn-import" id="importBtn" disabled>
+                    <i class="fas fa-upload me-2"></i>Импортлох
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const selectedFile = document.getElementById('selectedFile');
+        const fileName = document.getElementById('fileName');
+        const fileSize = document.getElementById('fileSize');
+        const removeFile = document.getElementById('removeFile');
+        const importBtn = document.getElementById('importBtn');
+        const alertContainer = document.getElementById('alertContainer');
+        const progressContainer = document.getElementById('progressContainer');
+        
+        let selectedFileData = null;
+        
+        // Upload area click
+        uploadArea.addEventListener('click', () => {
+            fileInput.click();
+        });
+        
+        // Drag and drop events
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+        
+        // File input change
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+        
+        // Remove file
+        removeFile.addEventListener('click', () => {
+            clearFileSelection();
+        });
+        
+        // Import button click
+        importBtn.addEventListener('click', () => {
+            if (selectedFileData) {
+                importFile(selectedFileData);
+            }
+        });
+        
+        function handleFileSelect(file) {
+            // Validate file type
+            if (!file.name.toLowerCase().endsWith('.xlsx')) {
+                showAlert('Зөвхөн .xlsx форматтай файл сонгоно уу', 'danger');
+                return;
+            }
+            
+            // Validate file size (max 10MB)
+            if (file.size > 10 * 1024 * 1024) {
+                showAlert('Файлын хэмжээ 10MB-аас бага байх ёстой', 'danger');
+                return;
+            }
+            
+            selectedFileData = file;
+            fileName.textContent = file.name;
+            fileSize.textContent = formatFileSize(file.size);
+            
+            selectedFile.classList.add('show');
+            importBtn.disabled = false;
+            
+            showAlert('Файл амжилттай сонгогдлоо', 'success');
+        }
+        
+        function clearFileSelection() {
+            selectedFileData = null;
+            selectedFile.classList.remove('show');
+            importBtn.disabled = true;
+            fileInput.value = '';
+        }
+        
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+        
+        function showAlert(message, type) {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+            alertDiv.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            
+            alertContainer.innerHTML = '';
+            alertContainer.appendChild(alertDiv);
+            
+            // Auto dismiss after 5 seconds
+            setTimeout(() => {
+                if (alertDiv.parentNode) {
+                    alertDiv.remove();
+                }
+            }, 5000);
+        }
+        
+        function importFile(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            // Show progress
+            progressContainer.style.display = 'block';
+            importBtn.disabled = true;
+            importBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Импортлох үйл явц...';
+            
+            // Simulate progress
+            const progressBar = progressContainer.querySelector('.progress-bar');
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                progress += Math.random() * 15;
+                if (progress > 90) progress = 90;
+                progressBar.style.width = progress + '%';
+            }, 200);
+            
+            fetch('/api/questions/import-excel-upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.text())
+            .then(result => {
+                clearInterval(progressInterval);
+                progressBar.style.width = '100%';
+                
+                setTimeout(() => {
+                    progressContainer.style.display = 'none';
+                    
+                    if (result.includes('Error')) {
+                        showAlert(result, 'danger');
+                    } else {
+                        showAlert(result, 'success');
+                        clearFileSelection();
+                    }
+                    
+                    importBtn.disabled = false;
+                    importBtn.innerHTML = '<i class="fas fa-upload me-2"></i>Импортлох';
+                }, 1000);
+            })
+            .catch(error => {
+                clearInterval(progressInterval);
+                progressContainer.style.display = 'none';
+                
+                showAlert('Импортлох үед алдаа гарлаа: ' + error.message, 'danger');
+                
+                importBtn.disabled = false;
+                importBtn.innerHTML = '<i class="fas fa-upload me-2"></i>Импортлох';
+            });
+        }
+    </script>
+</body>
+</html> 
